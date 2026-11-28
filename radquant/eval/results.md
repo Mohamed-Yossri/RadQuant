@@ -25,7 +25,7 @@ proprietary-API cost in the medical path.**
 
 ¹ agent config measured on the 30-question calibration set.
 
-**RadQuant-direct (57.6%) beats GPT-4o (56.4%)** on a 4B open model on one L4, and
+**RadQuant-direct (57.6%) is on par with GPT-4o (56.4%)**: the gap is inside the ±4.3% CI, so we read it as a tie. It gets there on a 4B open model on one L4, and
 ties the 90B model — at zero API cost in the medical path.
 
 ## Per-category (RadQuant-direct, n=500) vs baselines
@@ -77,8 +77,9 @@ the radiologist** instead of guessing. (n=120, agreement signal.)
 
 Accuracy rises **monotonically** as coverage falls — the agreement signal is a
 **valid, calibrated** confidence measure. The clinical reading: **on the ~70% of
-cases RadQuant is confident about it scores 66.7% — exceeding even MedRAX's all-case
-63.1% (GPT-4o + 7 tools) — and routes the uncertain ~30% to a radiologist.**
+cases RadQuant is confident about it scores 66.7%, and routes the uncertain ~30% to a radiologist.**
+(66.7% is accuracy on a subset of cases, so it is not directly comparable with all-case
+scores such as MedRAX's 63.1%.)
 
 This is the genuine contribution beyond running a base model: **safe, selective
 automation that knows when it does not know** — exactly what a clinical deployment

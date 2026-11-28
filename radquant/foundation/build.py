@@ -89,7 +89,7 @@ def build_agent(
         key, base_url, default_model = (config.nvidia_key(), config.NVIDIA_BASE_URL,
                                         config.NVIDIA_MODEL)
         if not key:
-            raise RuntimeError("No NVIDIA key found. Set NVIDIA_KEY — see PLAN.md.")
+            raise RuntimeError("No NVIDIA key found. Set NVIDIA_KEY — see README.md (Configure Credentials).")
     elif backend == "groq":
         key, base_url, default_model = (config.groq_key(), config.GROQ_BASE_URL,
                                         config.GROQ_MODEL)

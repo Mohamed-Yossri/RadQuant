@@ -96,3 +96,7 @@ build/
 Thumbs.db
 backend/uploads/
 backend/temp/
+
+# ---------- Private working notes (kept locally, not published) ----------
+CLAUDE.md
+PLAN.md

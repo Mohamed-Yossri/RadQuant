@@ -105,7 +105,7 @@ def step_validate_env() -> tuple[str, str]:
         die(
             f"Missing credential(s): {', '.join(missing)}.\n"
             "  Provide them as Lightning Studio secrets, or fill out .env "
-            "(see .env.example and the 'User actions required' section of PLAN.md)."
+            "(see .env.example and the 'Configure Credentials' section of README.md)."
         )
     ok(f"HF_TOKEN present (len {len(hf)})")
     ok(f"GROQ token present (len {len(groq)})")

@@ -8,14 +8,14 @@
 
 **A privacy-first, locally-deployable AI workstation for chest X-ray interpretation**
 
-*The **product** is a **chest-X-ray reading workstation** — worklist triage, report drafting, omission QC, localization, segmentation and a patient explainer, all on-device. The reasoning **engine** behind it (MedGemma 1.5 4B) is **benchmarked at GPT-4o level on ChestAgentBench** — at zero API cost, with no patient data leaving the building.*
+*The **product** is a **chest-X-ray reading workstation** — worklist triage, report drafting, omission QC, localization, segmentation and a patient explainer, all on-device. The reasoning **engine** behind it (MedGemma 1.5 4B) is **benchmarked on par with GPT-4o on ChestAgentBench** — at zero API cost, and no patient image ever leaves the machine ([data flow](#-data-flow-what-leaves-the-machine)).*
 
 <br>
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
 [![MedGemma](https://img.shields.io/badge/VLM-MedGemma%201.5%204B-4285F4.svg)](https://huggingface.co/google/medgemma-1.5-4b-it)
-[![Local](https://img.shields.io/badge/inference-100%25%20local-34D399.svg)](#-why-radquant)
+[![Local](https://img.shields.io/badge/medical%20path-100%25%20local-34D399.svg)](#-data-flow-what-leaves-the-machine)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688.svg)](https://fastapi.tiangolo.com)
 [![Next.js](https://img.shields.io/badge/UI-Next.js%2014-000000.svg)](https://nextjs.org)
 
@@ -25,6 +25,12 @@
 
 > [!CAUTION]
 > **Research / assistive demo — not a medical device.** No report is finalized without a radiologist in the loop. This system is designed to *assist*, not replace, clinical decision-making.
+
+<!--
+SCREENSHOT SLOT: save a real screenshot of the worklist or case view as docs/screenshot.png,
+then delete this comment's first and last lines so the image below renders.
+<p align="center"><img src="docs/screenshot.png" alt="RadQuant worklist and case view" width="900"></p>
+-->
 
 ---
 
@@ -40,6 +46,7 @@
 - [Usage](#-usage)
 - [Evaluation & Benchmarks](#-evaluation--benchmarks)
 - [How It Works — Deep Dive](#-how-it-works--deep-dive)
+- [Data Flow: What Leaves the Machine](#-data-flow-what-leaves-the-machine)
 - [Limitations](#-limitations)
 - [Future Work](#-future-work)
 - [Attribution & References](#-attribution--references)
@@ -79,14 +86,25 @@ State-of-the-art chest X-ray agents like **MedRAX** (ICML 2025) achieve their ac
 | GPT-4o | — | 56.4% | GPT-4o API 💸 |
 | CheXagent | 8B medical VLM | 39.5% | — |
 
-> **RadQuant beats GPT-4o head-to-head** (57.6% vs 56.4%) using a model that is **14× smaller**, runs on a **single consumer GPU**, and costs **$0 in API fees**.
+> **RadQuant is on par with GPT-4o** (57.6% vs 56.4%). The 1.2-point gap is well inside the ±4.3% confidence interval of a 500-question subset, so we read it as a tie, not a win. The point is *how*: a **4B open-weights model** on a **single GPU** at **$0 in API fees**. MedRAX (GPT-4o + 7 tools) remains ahead at 63.1%.
 
 > [!NOTE]
 > **What this number measures.** ChestAgentBench is the multiple-choice reasoning benchmark from the MedRAX paper (chest case reports from Eurorad, whose figures span X-ray, CT and other modalities). It scores the **reasoning engine** — how well the model answers chest-imaging questions — *not* the workstation's triage/draft/QC features. The product is a chest-X-ray workstation; this benchmark is how we prove the open-weights engine inside it is competitive with GPT-4o. The two claims are kept deliberately separate.
 
+### Which number is which?
+
+Several accuracies appear in this README. They come from different runs and sample sizes, so they are **not** directly comparable:
+
+| Number | What it measures | Questions |
+|---|---|:---:|
+| **57.6%** | Headline: greedy multi-image chain-of-thought, answer every question | 500 |
+| 62.5% | The **same configuration** on the 40-question paired ablation set (smaller sample, so noisier and higher by chance) | 40 |
+| 59.2% → 66.7% | Uncertainty run: answer everything vs. answer only the most confident 70% | 120 |
+| 36.7% | First design: blind text orchestrator relaying MedGemma descriptions | 30 |
+
 ### Selective Prediction — "The Quant"
 
-RadQuant's signature contribution: **uncertainty-aware abstention**. On the cases it's confident about (~70%), RadQuant scores **66.7% — exceeding even MedRAX's all-case 63.1%** — and routes the uncertain ~30% to a radiologist.
+RadQuant's signature contribution: **uncertainty-aware abstention**. On a 120-question run, answering everything scores 59.2%; deferring the ~30% least-confident cases to a radiologist raises accuracy on the answered ~70% to **66.7%**. Accuracy rises steadily as coverage falls, which is what a useful confidence signal should do. Note that 66.7% is accuracy on a *subset* of cases, so it should not be compared with all-case scores such as MedRAX's 63.1%.
 
 | Policy | Coverage | Accuracy | Deferred |
 |---|:---:|:---:|:---:|
@@ -107,7 +125,7 @@ RadQuant's signature contribution: **uncertainty-aware abstention**. On the case
 | Relationship | 55.7% | 59.0% | −3.3 |
 | Localization | 54.5% | 59.0% | −4.5 |
 
-**Wins 5 of 7 categories.** Trails only on multi-image spatial reasoning — expected for a 4B model.
+**Ahead of GPT-4o on 5 of 7 categories**, though most per-category gaps are within sampling noise at this sample size. Trails on multi-image spatial reasoning (localization, relationship), as expected for a 4B model.
 
 ---
 
@@ -169,7 +187,7 @@ flowchart LR
 | **Orchestrator LLM** | NVIDIA NIM `Llama-3.3-70B` *(Groq `gpt-oss-120b` optional)* | Free-tier, open-weights, OpenAI-compatible; **assistant/eval only — not the medical path** |
 | **DICOM** | [pydicom](https://pydicom.github.io/) | DICOM → PNG conversion + metadata extraction |
 | **Web app** | [Next.js 14](https://nextjs.org) + [Tailwind](https://tailwindcss.com) frontend · [FastAPI](https://fastapi.tiangolo.com) backend | Clinical dark-theme workstation UI *(a legacy Streamlit app also ships under `radquant/ui/`)* |
-| **Compute** | NVIDIA L4 (24 GB) | Single GPU, CUDA 12.8, Lightning.ai studio |
+| **Compute** | NVIDIA L4 (24 GB), bf16 | Single GPU, CUDA 12.8, Lightning.ai studio. T4 (16 GB) supported with 4-bit quantization |
 | **Evaluation** | [ChestAgentBench](https://huggingface.co/datasets/wanglab/chest-agent-bench) | 2,500 MCQs across 7 clinical reasoning categories |
 
 ### Model VRAM Budget (L4 24 GB)
@@ -253,8 +271,6 @@ RadQuant/
 ├── .streamlit/config.toml       # Streamlit dark theme configuration
 ├── .env.example                 # Credential template
 ├── pyproject.toml               # Package definition & dependencies
-├── PLAN.md                      # Detailed 9-phase build plan
-├── CLAUDE.md                    # Development notes & environment facts
 ├── LICENSE                      # Apache 2.0
 └── README.md                    # This file
 ```
@@ -379,7 +395,7 @@ We evaluate on [ChestAgentBench](https://huggingface.co/datasets/wanglab/chest-a
 
 Our first design — a blind text orchestrator (Llama-3.3-70B) relaying MedGemma's free-text descriptions — scored only **36.7%**. The orchestrator couldn't see the image and lost the visual detail needed to discriminate between options.
 
-**The fix was architectural**: letting MedGemma see all figures directly and answer the question itself (multi-image, options-aware, concise chain-of-thought) lifted accuracy to **57.6% — a +21-point improvement — running 6× faster** (8 s/question vs 50 s/question).
+**The fix was architectural**: letting MedGemma see all figures directly and answer the question itself (multi-image, options-aware, concise chain-of-thought) lifted accuracy to **57.6% — a +21-point improvement — running 6× faster** (8 s/question vs 50 s/question). *(The agent figure was measured on n=30, so treat the size of the jump as approximate.)*
 
 ### Ablations
 
@@ -388,6 +404,8 @@ Our first design — a blind text orchestrator (Llama-3.3-70B) relaying MedGemma
 | **Greedy multi-image CoT (k=1)** | **62.5%** | — *(best)* |
 | + Self-consistency (k=5, majority vote) | 51.5% | **−11 pts** |
 | + Pan-and-scan (high-res tiling) | 62.5% | ±0 |
+
+These are paired comparisons on the **same 40 questions**, so read the deltas, not the absolute numbers: 62.5% here is the same configuration that scores 57.6% on the 500-question subset.
 
 Self-consistency *hurts* at 4B scale — temperature sampling introduces more noise than diversity. The winning recipe is simple: **greedy multi-image chain-of-thought**.
 
@@ -435,6 +453,20 @@ This is a *behavioral* confidence measure, not self-reported — the model's own
 
 ---
 
+## 🔐 Data Flow: What Leaves the Machine
+
+**Runs entirely on-device:** triage, report drafting, omission QC, the patient explainer, classification, localization, segmentation and Grad-CAM. **No image ever leaves the machine.**
+
+**The one external call** is the optional interactive *Case Assistant*. Its orchestrator (NVIDIA NIM `Llama-3.3-70B`, or Groq `gpt-oss-120b`) is text-only, so it receives:
+
+- the radiologist's question and the conversation so far;
+- the system prompt, which includes the **local file path** of the case image;
+- the **text outputs** of the local tools it calls: MedGemma's written description, the 18 classifier probabilities, localization zones and anatomy measurements.
+
+It never receives pixels or DICOM files. Because file paths and model descriptions are sent, use **de-identified file names**, or turn the assistant off for real patient data. Everything else works without it.
+
+---
+
 ## ⚠️ Limitations
 
 We believe in honest reporting. These are real limitations, not fine print:
@@ -470,11 +502,11 @@ We benchmark against **MedRAX** (the current state of the art on ChestAgentBench
 |---|---|---|
 | **Medical backbone** | GPT-4o (proprietary, cloud) | MedGemma-1.5-4B (open, local) |
 | **API cost** | Per-call billing | $0 (medical path) |
-| **Patient data** | Sent to a cloud API | Never leaves the machine |
+| **Patient data** | Images sent to a cloud API | Images never leave the machine; the optional assistant sends text only ([data flow](#-data-flow-what-leaves-the-machine)) |
 | **Interface** | Single-image research chat | Multi-case worklist + tool-using assistant |
 | **Localization** | — | Bounding-box findings + anatomy segmentation |
 | **Safety / uncertainty** | — | Omission QC + selective prediction (66.7% @ 70% coverage) |
-| **Accuracy (ChestAgentBench)** | 63.1% (MedRAX) / 56.4% (GPT-4o, single model) | 57.6% single-model — *beats GPT-4o head-to-head* |
+| **Accuracy (ChestAgentBench)** | 63.1% (MedRAX) / 56.4% (GPT-4o, single model) | 57.6% single-model, on par with GPT-4o |
 
 ---
 
